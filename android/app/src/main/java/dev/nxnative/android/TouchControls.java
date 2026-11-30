@@ -36,7 +36,13 @@ final class TouchControls extends View {
     // DM_BTN_* (dm/host/dm_input.h, nn::hid::NpadButton order)
     private static final long A = 1, B = 1 << 1, X = 1 << 2, Y = 1 << 3, LS = 1 << 4, RS = 1 << 5, L = 1 << 6, R = 1 << 7, ZL = 1 << 8, ZR = 1 << 9,
             PLUS = 1 << 10, MINUS = 1 << 11, LEFT = 1 << 12, UP = 1 << 13, RIGHT = 1 << 14, DOWN = 1 << 15;
-    private static final int BUTTON = 0, STICK = 1, DPAD = 2, MAX = 24;   // input_map.h NXT_*, NXT_MAX
+    private static final int BUTTON = 0, STICK = 1, DPAD = 2, ZONE = 3, MAX = 24;   // input_map.h NXT_*, NXT_MAX
+    // Floating sticks (pref "floating", on by default), as in Genshin Impact: the left band of the screen is the left stick wherever the thumb lands, the right band
+    // drags the camera (the right stick, from where the thumb landed); no L3 / R3, and A B X Y in the bottom right corner. The host takes them as NXT_ZONE (input_map.h)
+    private static final float ZONE_LEFT = 0.38f, ZONE_RIGHT = 0.50f;   // câmera em toda a metade direita, como no ZZZ/Genshin (input_map.c dá prioridade aos botões); bordas internas das faixas, fração da largura
+    private boolean floating = true;
+    private float zoneTop;   // the bands' top edge, in pixels
+    private final int[] fid = {-1, -1}; private final float[] fox = new float[2], foy = new float[2];   // the finger holding each floating stick and where it landed (drawing only)
     private static final int SHAPE_ROUND = 0, SHAPE_SHOULDER = 1;
 
     private final boolean input;   // the host takes touches (nxhost_input_touch)
@@ -215,17 +221,19 @@ final class TouchControls extends View {
         int ls = add(STICK, 0, 0, SHAPE_ROUND, lx, ly, rStick, "");
         add(DPAD, UP | DOWN | LEFT | RIGHT, 0, SHAPE_ROUND, Math.max(m + rPad, bar / 2), h - m - rPad, rPad, "");
         float diag = (rStick + rClick + 6 * d) * 0.7071f;
-        add(BUTTON, LS, 0, SHAPE_ROUND, lx + diag, ly + diag, rClick, "L3");
+        if (!floating) add(BUTTON, LS, 0, SHAPE_ROUND, lx + diag, ly + diag, rClick, "L3");
         // Right: the face buttons high (A right, B bottom, X top, Y left, as on a Switch), the right stick low
-        float fx = Math.min(w - m - rFace - off, w - bar / 2), fy = ly;
+        float fx = Math.min(w - m - rFace - off, w - bar / 2), fy = floating ? h - m - rFace - off : ly;   // floating: the corner the right thumb rests in
         add(BUTTON, A, 0, SHAPE_ROUND, fx + off, fy, rFace, "A");
         add(BUTTON, B, 0, SHAPE_ROUND, fx, fy + off, rFace, "B");
         add(BUTTON, X, 0, SHAPE_ROUND, fx, fy - off, rFace, "X");
         add(BUTTON, Y, 0, SHAPE_ROUND, fx - off, fy, rFace, "Y");
-        float rx = Math.min(w - m - rRight, w - bar / 2), ry = h - m - rRight;
-        add(STICK, 0, 1, SHAPE_ROUND, rx, ry, rRight, "");
+        float rx = Math.min(w - m - rRight, w - bar / 2), ry = floating ? ly : h - m - rRight;   // floating: only where the camera band's hint is drawn, above A B X Y
+        add(STICK, 0, 1, SHAPE_ROUND, floating ? fx : rx, ry, rRight, "");
         float diagR = (rRight + rClick + 6 * d) * 0.7071f;
-        add(BUTTON, RS, 0, SHAPE_ROUND, rx - diagR, ry - diagR, rClick, "R3");
+        if (!floating) add(BUTTON, RS, 0, SHAPE_ROUND, rx - diagR, ry - diagR, rClick, "R3");
+        zoneTop = Math.min(y0, h * 0.35f);
+        if (floating) layoutFan(w, h, d, m, y0);
         // Push apart what still overlaps (a large size on a small screen): the later control moves towards the middle
         for (int pass = 0; pass < 4; pass++)
             for (int j = 0; j < n; j++)
@@ -242,6 +250,7 @@ final class TouchControls extends View {
         for (int i = 0; i < n; i++) {
             f[6 * i] = kind[i]; f[6 * i + 1] = buttons[i]; f[6 * i + 2] = stick[i];
             f[6 * i + 3] = cx[i] / w; f[6 * i + 4] = cy[i] / h; f[6 * i + 5] = r[i] / h;
+            if (floating && kind[i] == STICK) { f[6 * i] = ZONE; f[6 * i + 3] = stick[i] == 0 ? ZONE_LEFT : ZONE_RIGHT; f[6 * i + 4] = zoneTop / h; }   // its band
         }
         int kept = input ? Native.touchControlsSet(f) : -1;
         boolean was = available;
@@ -291,6 +300,7 @@ final class TouchControls extends View {
 
     private void load() {
         button = toggleButton(getContext());
+        floating = prefs().getBoolean("floating", true);
         for (int g = 0; g < GROUPS; g++) {
             String[] v = prefs().getString("group" + g + "@" + prof, "0 0 1").split(" ");
             try { gdx[g] = Float.parseFloat(v[0]); gdy[g] = Float.parseFloat(v[1]); gsc[g] = Float.parseFloat(v[2]); }
@@ -437,6 +447,30 @@ final class TouchControls extends View {
     // ---- Touches: the show / hide button is the launcher's; every other pointer goes to the host ----
     private void send(int action, int id, float x, float y) { if (input) Native.touch(action, id, x / getWidth(), y / getHeight()); }
 
+    /** The floating layout (as the player's reference, an Ocarina of Time port's): the left stick large and low with the D-pad above it; on the right a fan around a large Y,
+     *  A left of it, B small in the corner, ZR and ZL above, X right of ZL, R higher, + and − at the band's top right. Positions in layout units from the band's corner, as measured
+     *  on the reference (a 376-pixel-high phone screen, close to the band's 380 units); the stick entries are the bands' hints (the host takes them as NXT_ZONE) */
+    private void layoutFan(int w, int h, float d, float m, float y0) {
+        n = 0;
+        add(STICK, 0, 0, SHAPE_ROUND, m + 125 * d, h - 115 * d, 62 * d, "");
+        add(DPAD, UP | DOWN | LEFT | RIGHT, 0, SHAPE_ROUND, m + 87 * d, h - 235 * d, 42 * d, "");
+        add(BUTTON, L, 0, SHAPE_ROUND, m + 87 * d, h - 330 * d, 25 * d, "L");   // redondo para levar o ícone da tabuleta (o formato de ombro não desenha ícone)
+        // Com o mod que sobe o minimapa (research/minimap), o canto de baixo fica livre: leque em volta do Y, satélites num anel de 105 unidades.
+        // X à esquerda (180°), B descendo pela curva abaixo do X (215°), A (225°), ZR (270°), ZL (315°); R mais para fora, abaixo dos indicadores que subiram com o mapa
+        float ax = w - 120 * d, ay = h - 110 * d;
+        add(BUTTON, Y, 0, SHAPE_ROUND, ax, ay, 40 * d, "Y");                       // ataque
+        add(BUTTON, X, 0, SHAPE_ROUND, ax - 105 * d, ay, 30 * d, "X");             // pular
+        add(BUTTON, B, 0, SHAPE_ROUND, ax - 88 * d, ay + 62 * d, 26 * d, "B");     // correr (segurado o tempo todo: um pouco maior)
+        add(BUTTON, A, 0, SHAPE_ROUND, ax - 74 * d, ay - 74 * d, 28 * d, "A");     // ação
+        add(BUTTON, ZR, 0, SHAPE_ROUND, ax, ay - 105 * d, 27 * d, "ZR");           // arco
+        add(BUTTON, ZL, 0, SHAPE_ROUND, ax + 74 * d, ay - 74 * d, 25 * d, "ZL");   // escudo / mira
+        add(BUTTON, R, 0, SHAPE_ROUND, w - 40 * d, h - 250 * d, 21 * d, "R");      // arremessar: na borda direita com ZR/ZL (gatilhos juntos), abaixo do minimapa e longe da faixa do tempo
+        // − e + no topo, centralizados como no Switch, um de cada lado do botão de mostrar/ocultar (longe do painel de FPS no canto)
+        add(BUTTON, MINUS, 0, SHAPE_ROUND, w / 2f - 62 * d, y0 + 33 * d + m, 22 * d, "−");
+        add(BUTTON, PLUS, 0, SHAPE_ROUND, w / 2f + 62 * d, y0 + 33 * d + m, 22 * d, "+");
+        add(STICK, 0, 1, SHAPE_ROUND, w - 290 * d, h - 200 * d, 54 * d, "");   // the camera band's hint, left of the fan
+    }
+
     private boolean onToggle(float x, float y) { float dx = x - tx, dy = y - ty, g = tr * 2.4f; return button && visible() && dx * dx + dy * dy <= g * g; }   // 24 units: a 48 dp target
 
     @Override public boolean onTouchEvent(MotionEvent e) {
@@ -453,6 +487,7 @@ final class TouchControls extends View {
                     return true;
                 }
                 send(act, id, e.getX(i), e.getY(i));
+                floatDown(id, e.getX(i), e.getY(i));
                 break;
             }
             case MotionEvent.ACTION_MOVE:
@@ -468,9 +503,11 @@ final class TouchControls extends View {
                     return true;
                 }
                 send(act, id, e.getX(i), e.getY(i));
+                for (int s = 0; s < 2; s++) if (fid[s] == id) fid[s] = -1;
                 break;
             }
             case MotionEvent.ACTION_CANCEL:
+                fid[0] = fid[1] = -1;
                 toggleId = -1;
                 removeCallbacks(longPress);
                 send(act, 0, 0, 0);
@@ -480,6 +517,18 @@ final class TouchControls extends View {
         }
         poll();
         return true;
+    }
+
+    /** Where a floating stick was taken, for drawing it there: the host's rule (input_map.c zone), a touch on no control inside a band */
+    private void floatDown(int id, float x, float y) {
+        if (!floating || !active() || y < zoneTop) return;
+        for (int i = 0; i < n; i++) {
+            if (kind[i] == STICK) continue;
+            float dx = x - cx[i], dy = y - cy[i], g = r[i] * (kind[i] == DPAD ? 1.3f : 1f);
+            if (dx * dx + dy * dy <= g * g) return;
+        }
+        int s = x <= ZONE_LEFT * getWidth() ? 0 : x >= ZONE_RIGHT * getWidth() ? 1 : -1;
+        if (s >= 0 && fid[s] < 0) { fid[s] = id; fox[s] = x; foy[s] = y; }
     }
 
     /** What the controls hold after a touch: a tick for each new press, a redraw when anything changed */
@@ -498,7 +547,8 @@ final class TouchControls extends View {
     }
 
     // ---- Drawing ----
-    private int alpha(float a) { return Math.max(0, Math.min(255, Math.round(255 * a * opacity))); }
+    private float dim = 1f;   // 0.45 enquanto a dica de um analógico flutuante solto é desenhada
+    private int alpha(float a) { return Math.max(0, Math.min(255, Math.round(255 * a * opacity * dim))); }
 
     @Override protected void onDraw(Canvas c) {
         if (!available || !visible() && !editing) return;
@@ -524,8 +574,8 @@ final class TouchControls extends View {
     private void drawControls(Canvas c) {
         for (int i = 0; i < n; i++) {
             boolean held = pressed[i] != 0;
-            fill.setColor(held ? Color.argb(alpha(0.55f), 255, 255, 255) : Color.argb(alpha(0.35f), 0, 0, 0));
-            line.setColor(Color.argb(alpha(0.9f), 255, 255, 255));
+            fill.setColor(held ? Color.argb(alpha(0.6f), TH_GLOW_R, TH_GLOW_G, TH_GLOW_B) : Color.argb(alpha(0.55f), TH_SLATE_R, TH_SLATE_G, TH_SLATE_B));
+            line.setColor(held ? Color.argb(alpha(1f), TH_GLOW_R, TH_GLOW_G, TH_GLOW_B) : Color.argb(alpha(0.55f), Color.red(TH_RIM), Color.green(TH_RIM), Color.blue(TH_RIM)));
             if (kind[i] == STICK) drawStick(c, i);
             else if (kind[i] == DPAD) drawDpad(c, i);
             else {
@@ -537,9 +587,13 @@ final class TouchControls extends View {
                     c.drawCircle(cx[i], cy[i], r[i], fill);
                     c.drawCircle(cx[i], cy[i], r[i], line);
                 }
-                text.setColor(held ? Color.argb(alpha(1f), 0, 0, 0) : Color.argb(alpha(1f), 255, 255, 255));
-                text.setTextSize(r[i] * (label[i].length() > 1 ? 0.72f : 0.95f));
-                c.drawText(label[i], cx[i], cy[i] - (text.descent() + text.ascent()) / 2, text);
+                android.graphics.drawable.Drawable ic = shape[i] == SHAPE_ROUND ? icon(buttons[i]) : null;
+                if (ic != null) drawIcon(c, i, ic, held);
+                else {
+                    text.setColor(held ? Color.argb(alpha(1f), 0, 0, 0) : Color.argb(alpha(1f), 255, 255, 255));
+                    text.setTextSize(r[i] * (label[i].length() > 1 ? 0.72f : 0.95f));
+                    c.drawText(label[i], cx[i], cy[i] - (text.descent() + text.ascent()) / 2, text);
+                }
             }
         }
     }
@@ -581,14 +635,62 @@ final class TouchControls extends View {
 
     private void drawStick(Canvas c, int i) {
         float sx = sticks[2 * stick[i]], sy = sticks[2 * stick[i] + 1];
+        if (floating && !editing && stick[i] == 1) return;   // câmera oculta, como no ZZZ: arrastar na metade direita gira sem desenhar nada
+        if (floating && !editing) {   // where the thumb landed while held; else a faint hint of the band at its usual place
+            if (fid[stick[i]] >= 0) { float ox = cx[i], oy = cy[i]; cx[i] = fox[stick[i]]; cy[i] = foy[stick[i]]; drawStickAt(c, i, sx, sy); cx[i] = ox; cy[i] = oy; }
+            else { float d0 = dim; dim = 0.45f; drawStickAt(c, i, 0, 0); dim = d0; }
+            return;
+        }
+        drawStickAt(c, i, sx, sy);
+    }
+    private void drawStickAt(Canvas c, int i, float sx, float sy) {
+        line.setColor(Color.argb(alpha(0.55f), Color.red(TH_RIM), Color.green(TH_RIM), Color.blue(TH_RIM)));   // with the hint's dim
         boolean held = sx != 0 || sy != 0;
-        fill.setColor(Color.argb(alpha(0.25f), 0, 0, 0));
+        fill.setColor(Color.argb(alpha(0.4f), TH_SLATE_R, TH_SLATE_G, TH_SLATE_B));
         c.drawCircle(cx[i], cy[i], r[i], fill);
         c.drawCircle(cx[i], cy[i], r[i], line);
         float k = r[i] * 0.55f, kx = cx[i] + sx * k, ky = cy[i] - sy * k;
-        fill.setColor(held ? Color.argb(alpha(0.6f), 255, 255, 255) : Color.argb(alpha(0.4f), 90, 90, 90));
+        fill.setColor(held ? Color.argb(alpha(0.7f), TH_GLOW_R, TH_GLOW_G, TH_GLOW_B) : Color.argb(alpha(0.5f), 60, 90, 110));
         c.drawCircle(kx, ky, r[i] * 0.45f, fill);
         c.drawCircle(kx, ky, r[i] * 0.45f, line);
+    }
+
+    // Tema "tabuleta antiga" (BOTW): botões em ardósia escura com contorno e brilho ciano, marcador da letra com borda laranja
+    // Referência: a interface do BOTW usa um branco levemente amarelado ("Zelda White") e elementos discretos; a tecnologia antiga brilha em ciano
+    private static final int TH_SLATE_R = 18, TH_SLATE_G = 30, TH_SLATE_B = 40, TH_GLOW_R = 79, TH_GLOW_G = 216, TH_GLOW_B = 242, TH_ACCENT = 0xFFF2EBD3;
+    private static final int TH_RIM = 0xF2EBD3;   // contorno em repouso: branco quente, fino e discreto
+    // Icons on the floating layout's buttons (res/drawable/ic_botw_*.xml, looked up by name: a missing one leaves the letter), the letter in a small badge at the lower right.
+    // Mapa do BOTW: Y ataca, A ação, B corre, ZR arco, ZL escudo/mira, X pula, R arremessa, + inventário, − mapa
+    private static final long[] ICON_BTN = {Y, A, B, ZR, ZL, X, R, PLUS, MINUS, L};
+    private static final String[] ICON_NAME = {"attack", "action", "dash", "bow", "shield", "jump", "throw", "menu", "map", "rune"};   // L: runas da tabuleta
+    private final java.util.HashMap<Long, android.graphics.drawable.Drawable> icons = new java.util.HashMap<>();
+    private android.graphics.drawable.Drawable icon(long b) {
+        if (!floating) return null;
+        if (icons.containsKey(b)) return icons.get(b);
+        android.graphics.drawable.Drawable d = null;
+        for (int k = 0; k < ICON_BTN.length; k++) if (ICON_BTN[k] == b) {
+            int id = getResources().getIdentifier("ic_botw_" + ICON_NAME[k], "drawable", getContext().getPackageName());
+            if (id != 0) try { d = getContext().getDrawable(id).mutate(); } catch (RuntimeException e) { Native.note("on-screen controls: icon " + ICON_NAME[k] + ": " + e); }
+        }
+        icons.put(b, d);
+        return d;
+    }
+    private void drawIcon(Canvas c, int i, android.graphics.drawable.Drawable ic, boolean held) {
+        float s = r[i] * 0.62f;
+        ic.setBounds(Math.round(cx[i] - s), Math.round(cy[i] - s), Math.round(cx[i] + s), Math.round(cy[i] + s));
+        ic.setTintList(held ? android.content.res.ColorStateList.valueOf(Color.rgb(TH_SLATE_R, TH_SLATE_G, TH_SLATE_B)) : null);   // as cores do próprio ícone; escuro sobre o brilho ao apertar
+        ic.setAlpha(alpha(1f));
+        ic.draw(c);
+        // Selo da letra como os avisos de botão do jogo: disco branco quente com a letra escura, maior para ler sem esforço (ZL/ZR em fonte menor)
+        float br = Math.max(r[i] * 0.40f, 11 * unit()), bx = cx[i] + r[i] * 0.70f, by = cy[i] + r[i] * 0.70f;
+        fill.setColor(Color.argb(alpha(0.95f), Color.red(TH_ACCENT), Color.green(TH_ACCENT), Color.blue(TH_ACCENT))); c.drawCircle(bx, by, br, fill);
+        int lc = line.getColor(); line.setColor(Color.argb(alpha(0.9f), TH_SLATE_R, TH_SLATE_G, TH_SLATE_B));
+        c.drawCircle(bx, by, br, line); line.setColor(lc);
+        boolean bold = text.isFakeBoldText(); text.setFakeBoldText(true);
+        text.setColor(Color.argb(alpha(1f), TH_SLATE_R, TH_SLATE_G, TH_SLATE_B));
+        text.setTextSize(br * (label[i].length() > 1 ? 0.95f : 1.3f));
+        c.drawText(label[i], bx, by - (text.descent() + text.ascent()) / 2, text);
+        text.setFakeBoldText(bold);
     }
 
     private void drawDpad(Canvas c, int i) {
