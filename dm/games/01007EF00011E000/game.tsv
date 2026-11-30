@@ -34,8 +34,11 @@ pso_mtl4	on
 # PEANUTS: the frame-step patches are specific to 1.9.0. Android selects an FPSLocker plan by main build.
 build	v1114112	1.9.0	main=cd57b23fa4bbad65803d9788c01821ee	subsdk0=f39f4c431234c72eb520cfdd1001bbcf	sdk=574284b40c06cf1821a44857939083be
 build	v786432	1.6.0	main=8e9978d50bdd20b4c8395a106c27ffde	subsdk0=93ff8252d975adf07230cb86c83301c5	sdk=fcf93a41b08c5193a1410d262602dc62
+# 1.8.2 (v1048576): só o main registrado (build ID completo do projeto S2Arm, runtime/fps/de0b6ac4efc1dda7.tsv); subsdk0 e sdk ficam sem registro
+build	v1048576	1.8.2	main=de0b6ac4efc1dda7f80f6d7598ec7a7d
 package	v1114112
-shader_versions	v1114112 v786432
+# 1.8.2 usa o conjunto de shaders da 1.9.0: os 1.185 que lhe faltam são exatamente os marcados v786432 (só da 1.6.0)
+shader_versions	v1114112 v786432 v1048576
 
 # ---- Files ----
 modules	main subsdk0 sdk
@@ -87,6 +90,31 @@ fpslocker_plan	cd57b23fa4bbad65803d9788c01821ee	c0x8	-	t0xd0b208
 fpslocker_plan	cd57b23fa4bbad65803d9788c01821ee	d0x0	-	0000803f
 fpslocker_plan	cd57b23fa4bbad65803d9788c01821ee	d0x8	-	0000c842
 fpslocker_plan	cd57b23fa4bbad65803d9788c01821ee	d0x10	-	01000000
+
+# 1.8.2: o mesmo plano da 1.9.0, com os endereços do FPSLocker-Warehouse DE0B6AC4EFC1DDA7.yaml (pontos 1 para 1 com CD57B23FA4BBAD65.yaml).
+# Bytes originais conferidos com o S2Arm (0xd80748, 0x14092a8/cc/d0, 0x116d0d8/e4, 0x1153314/1c, 0xc00680, 0xc00e40); 0x1153318 (fmul) igual ao da 1.9.0.
+fpslocker	de0b6ac4efc1dda7f80f6d7598ec7a7d	time_ratio_f32	%0x0	1	30:2
+fpslocker	de0b6ac4efc1dda7f80f6d7598ec7a7d	target_scaled_f32	%0x8	1	30:100
+fpslocker	de0b6ac4efc1dda7f80f6d7598ec7a7d	inverse_f32	@0x1c4ba40	1	30:1
+fpslocker	de0b6ac4efc1dda7f80f6d7598ec7a7d	flag_cap_u8	%0x10	1	0:30
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	clock	-	1
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	m0xd80748	61f64239	21008052
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	m0x1153314	0859a852	p8:0x8
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	m0x1153318	0308211e	0308211e
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	m0x115331c	0101271e	010940bd
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	m0x14092a8	a8010034	t0x14092b4
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	m0x14092cc	6218221e	p9:0x0
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	m0x14092d0	4108211e	210140bd
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	m0x116d0d8	01102c1e	p7:0x0
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	m0x116d0e4	0008211e	e00040bd
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	m0xc00680	3edeff97	l0x0
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	m0xc00e40	4edcff97	l0x0
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	c0x0	-	p7:0x10
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	c0x4	-	e1400039
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	c0x8	-	t0xbf7f78
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	d0x0	-	0000803f
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	d0x8	-	0000c842
+fpslocker_plan	de0b6ac4efc1dda7f80f6d7598ec7a7d	d0x10	-	01000000
 
 # PEANUTS: 1.6.0 fractional timing from the Android host, with version-specific Warehouse sites.
 fpslocker	8e9978d50bdd20b4c8395a106c27ffde	time_ratio_f32	%0x0	1	30:2
