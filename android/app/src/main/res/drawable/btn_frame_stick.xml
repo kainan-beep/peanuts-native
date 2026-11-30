@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="100dp" android:height="100dp" android:viewportWidth="100" android:viewportHeight="100">
+    <path android:pathData="M97,50 A47,47 0 1,1 3,50 A47,47 0 1,1 97,50 Z M88,50 A38,38 0 1,0 12,50 A38,38 0 1,0 88,50 Z" android:fillColor="#FF353535" />
+    <path android:pathData="M32.731,92.743 L31.86,90.744 L34.447,90.517 L31.15,88.648" android:strokeColor="#FF161616" android:strokeWidth="0.65" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M12.353,59.387 L11.453,61.053 L10.244,57.728" android:strokeColor="#FF161616" android:strokeWidth="0.65" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M62.707,5.686 L60.123,6.153 L62.66,8.592" android:strokeColor="#FF161616" android:strokeWidth="0.65" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M85.537,65.822 L85.818,68.25 L87.372,65.864" android:strokeColor="#FF161616" android:strokeWidth="0.65" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M7.055,33.515 L7.963,36.341 L9.668,33.705" android:strokeColor="#FF161616" android:strokeWidth="0.65" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M96.55,50 A46.55,46.55 0 1,1 3.45,50 A46.55,46.55 0 1,1 96.55,50 Z" android:strokeColor="#FFA87838" android:strokeWidth="0.9" android:fillColor="#00000000" />
+    <path android:pathData="M88.45,50 A38.45,38.45 0 1,1 11.55,50 A38.45,38.45 0 1,1 88.45,50 Z" android:strokeColor="#FFA87838" android:strokeWidth="0.9" android:fillColor="#00000000" />
+    <path android:pathData="M4.643,39.529 A46.55,46.55 0 0,1 44.327,3.797" android:strokeColor="#FFC89A50" android:strokeWidth="0.48" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M13.432,38.118 A38.45,38.45 0 0,1 42.006,12.39" android:strokeColor="#FFC89A50" android:strokeWidth="0.42" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M58.795,8.624 A42.3,42.3 0 0,1 91.376,41.205" android:strokeColor="#664E3B23" android:strokeWidth="2.7" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M58.795,8.624 A42.3,42.3 0 0,1 91.376,41.205" android:strokeColor="#FFC89A50" android:strokeWidth="0.85" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M91.376,58.795 A42.3,42.3 0 0,1 58.795,91.376" android:strokeColor="#664E3B23" android:strokeWidth="2.7" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M91.376,58.795 A42.3,42.3 0 0,1 58.795,91.376" android:strokeColor="#FFC89A50" android:strokeWidth="0.85" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M41.205,91.376 A42.3,42.3 0 0,1 8.624,58.795" android:strokeColor="#664E3B23" android:strokeWidth="2.7" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M41.205,91.376 A42.3,42.3 0 0,1 8.624,58.795" android:strokeColor="#FFC89A50" android:strokeWidth="0.85" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M8.624,41.205 A42.3,42.3 0 0,1 41.205,8.624" android:strokeColor="#664E3B23" android:strokeWidth="2.7" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M8.624,41.205 A42.3,42.3 0 0,1 41.205,8.624" android:strokeColor="#FFC89A50" android:strokeWidth="0.85" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M79.576,17.153 L82.315,17.685 L82.847,20.424" android:strokeColor="#FFA87838" android:strokeWidth="0.85" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M82.847,79.576 L82.315,82.315 L79.576,82.847" android:strokeColor="#FFA87838" android:strokeWidth="0.85" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M20.424,82.847 L17.685,82.315 L17.153,79.576" android:strokeColor="#FFA87838" android:strokeWidth="0.85" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M17.153,20.424 L17.685,17.685 L20.424,17.153" android:strokeColor="#FFA87838" android:strokeWidth="0.85" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M46.899,4.506 L50,0.6 L53.101,4.506 Z" android:fillColor="#FFA87838" />
+    <path android:pathData="M47.518,4.167 L50,1.5" android:strokeColor="#FFC89A50" android:strokeWidth="0.35" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M50.63,2.85 A0.63,0.63 0 1,1 49.37,2.85 A0.63,0.63 0 1,1 50.63,2.85 Z" android:fillColor="#FFC89A50" />
+    <path android:pathData="M95.494,46.899 L99.4,50 L95.494,53.101 Z" android:fillColor="#FFA87838" />
+    <path android:pathData="M95.833,47.518 L98.5,50" android:strokeColor="#FFC89A50" android:strokeWidth="0.35" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M97.78,50 A0.63,0.63 0 1,1 96.52,50 A0.63,0.63 0 1,1 97.78,50 Z" android:fillColor="#FFC89A50" />
+    <path android:pathData="M53.101,95.494 L50,99.4 L46.899,95.494 Z" android:fillColor="#FFA87838" />
+    <path android:pathData="M52.482,95.833 L50,98.5" android:strokeColor="#FFC89A50" android:strokeWidth="0.35" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M50.63,97.15 A0.63,0.63 0 1,1 49.37,97.15 A0.63,0.63 0 1,1 50.63,97.15 Z" android:fillColor="#FFC89A50" />
+    <path android:pathData="M4.506,53.101 L0.6,50 L4.506,46.899 Z" android:fillColor="#FFA87838" />
+    <path android:pathData="M4.167,52.482 L1.5,50" android:strokeColor="#FFC89A50" android:strokeWidth="0.35" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M3.48,50 A0.63,0.63 0 1,1 2.22,50 A0.63,0.63 0 1,1 3.48,50 Z" android:fillColor="#FFC89A50" />
+</vector>

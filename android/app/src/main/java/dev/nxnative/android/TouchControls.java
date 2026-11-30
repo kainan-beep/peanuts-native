@@ -244,7 +244,7 @@ final class TouchControls extends View {
                     cx[j] += cx[j] < w / 2f ? move : -move;
                 }
         groups(w, h, u);
-        tr = 10 * u; tx = w / 2f; ty = m + tr;   // small and faint (onDraw); its touch area is larger (onToggle)
+        tr = 14 * u; tx = w / 2f; ty = m + tr;   // The themed disc keeps a 48-unit touch target (onToggle).
         // The host's units: centres normalized to the view, radii in units of its height; a stick's grab ring is its own (input_map.c)
         float[] f = new float[n * 6];
         for (int i = 0; i < n; i++) {
@@ -452,18 +452,18 @@ final class TouchControls extends View {
      *  on the reference (a 376-pixel-high phone screen, close to the band's 380 units); the stick entries are the bands' hints (the host takes them as NXT_ZONE) */
     private void layoutFan(int w, int h, float d, float m, float y0) {
         n = 0;
-        add(STICK, 0, 0, SHAPE_ROUND, m + 125 * d, h - 115 * d, 62 * d, "");
-        add(DPAD, UP | DOWN | LEFT | RIGHT, 0, SHAPE_ROUND, m + 87 * d, h - 235 * d, 42 * d, "");
-        add(BUTTON, L, 0, SHAPE_ROUND, m + 87 * d, h - 330 * d, 25 * d, "L");   // redondo para levar o ícone da tabuleta (o formato de ombro não desenha ícone)
-        // Com o mod que sobe o minimapa (research/minimap), o canto de baixo fica livre: leque em volta do Y, satélites num anel de 105 unidades.
-        // X à esquerda (180°), B descendo pela curva abaixo do X (215°), A (225°), ZR (270°), ZL (315°); R mais para fora, abaixo dos indicadores que subiram com o mapa
-        float ax = w - 120 * d, ay = h - 110 * d;
-        add(BUTTON, Y, 0, SHAPE_ROUND, ax, ay, 40 * d, "Y");                       // ataque
-        add(BUTTON, X, 0, SHAPE_ROUND, ax - 105 * d, ay, 30 * d, "X");             // pular
-        add(BUTTON, B, 0, SHAPE_ROUND, ax - 88 * d, ay + 62 * d, 26 * d, "B");     // correr (segurado o tempo todo: um pouco maior)
-        add(BUTTON, A, 0, SHAPE_ROUND, ax - 74 * d, ay - 74 * d, 28 * d, "A");     // ação
-        add(BUTTON, ZR, 0, SHAPE_ROUND, ax, ay - 105 * d, 27 * d, "ZR");           // arco
-        add(BUTTON, ZL, 0, SHAPE_ROUND, ax + 74 * d, ay - 74 * d, 25 * d, "ZL");   // escudo / mira
+        add(STICK, 0, 0, SHAPE_ROUND, m + 125 * d, h - 139 * d, 62 * d, "");
+        add(DPAD, UP | DOWN | LEFT | RIGHT, 0, SHAPE_ROUND, m + 87 * d, h - 247 * d, 38 * d, "");   // menor e mais alto: ~8 unidades livres até o aro do analógico
+        add(BUTTON, L, 0, SHAPE_ROUND, m + 87 * d, h - 320 * d, 25 * d, "L");   // Leave room below the version label for the tablet icon.
+        // Keep the existing corner fan around Y; lower the triggers below the raised minimap.
+        // The left stick sits 24 units higher to clear the FPS panel below it.
+        float ax = w - 95 * d, ay = h - 85 * d;
+        add(BUTTON, Y, 0, SHAPE_ROUND, ax, ay, 42 * d, "Y");                       // ataque
+        add(BUTTON, X, 0, SHAPE_ROUND, ax - 108 * d, ay - 19 * d, 31 * d, "X");    // pular (170°)
+        add(BUTTON, B, 0, SHAPE_ROUND, ax - 100 * d, ay + 46 * d, 26 * d, "B");    // correr (205°, segurado o tempo todo)
+        add(BUTTON, A, 0, SHAPE_ROUND, ax - 78 * d, ay - 78 * d, 28 * d, "A");     // ação (135°)
+        add(BUTTON, ZR, 0, SHAPE_ROUND, ax - 19 * d, ay - 88 * d, 27 * d, "ZR");  // Bow: lower to clear the game HUD.
+        add(BUTTON, ZL, 0, SHAPE_ROUND, ax + 47 * d, ay - 75 * d, 25 * d, "ZL");   // Shield / aim: lower and inset from the screen edge.
         add(BUTTON, R, 0, SHAPE_ROUND, w - 40 * d, h - 250 * d, 21 * d, "R");      // arremessar: na borda direita com ZR/ZL (gatilhos juntos), abaixo do minimapa e longe da faixa do tempo
         // − e + no topo, centralizados como no Switch, um de cada lado do botão de mostrar/ocultar (longe do painel de FPS no canto)
         add(BUTTON, MINUS, 0, SHAPE_ROUND, w / 2f - 62 * d, y0 + 33 * d + m, 22 * d, "−");
@@ -471,7 +471,7 @@ final class TouchControls extends View {
         add(STICK, 0, 1, SHAPE_ROUND, w - 290 * d, h - 200 * d, 54 * d, "");   // the camera band's hint, left of the fan
     }
 
-    private boolean onToggle(float x, float y) { float dx = x - tx, dy = y - ty, g = tr * 2.4f; return button && visible() && dx * dx + dy * dy <= g * g; }   // 24 units: a 48 dp target
+    private boolean onToggle(float x, float y) { float dx = x - tx, dy = y - ty, g = 24 * unit(); return button && visible() && dx * dx + dy * dy <= g * g; }   // 24 units: a 48 dp target
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         if (editing) return editTouch(e);
@@ -481,7 +481,7 @@ final class TouchControls extends View {
             case MotionEvent.ACTION_POINTER_DOWN: {
                 int i = e.getActionIndex(), id = e.getPointerId(i);
                 if (toggleId < 0 && onToggle(e.getX(i), e.getY(i))) {
-                    toggleId = id; toggleLong = false;
+                    toggleId = id; toggleLong = false; invalidate();
                     postDelayed(longPress, 600);
                     if (haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                     return true;
@@ -497,7 +497,7 @@ final class TouchControls extends View {
             case MotionEvent.ACTION_POINTER_UP: {
                 int i = e.getActionIndex(), id = e.getPointerId(i);
                 if (id == toggleId) {
-                    toggleId = -1;
+                    toggleId = -1; invalidate();
                     removeCallbacks(longPress);
                     if (!toggleLong && onToggle(e.getX(i), e.getY(i))) toggle();
                     return true;
@@ -508,7 +508,7 @@ final class TouchControls extends View {
             }
             case MotionEvent.ACTION_CANCEL:
                 fid[0] = fid[1] = -1;
-                toggleId = -1;
+                toggleId = -1; invalidate();
                 removeCallbacks(longPress);
                 send(act, 0, 0, 0);
                 break;
@@ -555,17 +555,19 @@ final class TouchControls extends View {
         float dp = getResources().getDisplayMetrics().density;
         line.setStrokeWidth(Math.max(1.5f, 1.6f * dp));
         if (editing) { drawControls(c); drawEditor(c, dp); return; }
-        // The show / hide button (when it is on): a small pad outline, mostly transparent over the game, fainter still while the controls are hidden
+        // The same stone and minimal bronze frame remain visible when controls are hidden.
         boolean on = active();
         if (button) {
-            float ta = on ? 1f : 0.7f;
-            fill.setColor(Color.argb(Math.round(255 * 0.15f * ta), 0, 0, 0));
-            c.drawCircle(tx, ty, tr, fill);
-            line.setColor(Color.argb(Math.round(255 * 0.4f * ta), 255, 255, 255));
-            c.drawCircle(tx, ty, tr, line);
-            rect.set(tx - tr * 0.6f, ty - tr * 0.3f, tx + tr * 0.6f, ty + tr * 0.35f);
-            c.drawRoundRect(rect, tr * 0.3f, tr * 0.3f, line);
-            if (!on) c.drawLine(tx - tr * 0.65f, ty + tr * 0.65f, tx + tr * 0.65f, ty - tr * 0.65f, line);
+            boolean held = toggleId >= 0;
+            if (!drawStone(c, tx, ty, tr, held)) {
+                fill.setColor(Color.argb(220, TH_SLATE_R, TH_SLATE_G, TH_SLATE_B));
+                c.drawCircle(tx, ty, tr, fill);
+            }
+            drawFrame(c, dev.nxnative.android.R.drawable.btn_frame_small, tx, ty, tr * 50f / 46f, held);
+            line.setColor(TH_ACCENT);
+            rect.set(tx - tr * 0.5f, ty - tr * 0.28f, tx + tr * 0.5f, ty + tr * 0.28f);
+            c.drawRoundRect(rect, tr * 0.18f, tr * 0.18f, line);
+            if (!on) c.drawLine(tx - tr * 0.6f, ty + tr * 0.6f, tx + tr * 0.6f, ty - tr * 0.6f, line);
         }
         if (!on) return;
         drawControls(c);
@@ -583,6 +585,12 @@ final class TouchControls extends View {
                     rect.set(cx[i] - r[i], cy[i] - r[i] * 0.62f, cx[i] + r[i], cy[i] + r[i] * 0.62f);
                     c.drawRoundRect(rect, r[i] * 0.5f, r[i] * 0.5f, fill);
                     c.drawRoundRect(rect, r[i] * 0.5f, r[i] * 0.5f, line);
+                } else if (frame(dev.nxnative.android.R.drawable.btn_frame_ring) != null) {
+                    // Small controls keep one thin rim so the frame leaves room for the icon.
+                    boolean small = r[i] < 30 * unit();
+                    if (!drawStone(c, cx[i], cy[i], r[i] * (small ? 0.98f : 0.76f), held)) c.drawCircle(cx[i], cy[i], r[i] * 0.74f, fill);
+                    drawFrame(c, small ? dev.nxnative.android.R.drawable.btn_frame_small : dev.nxnative.android.R.drawable.btn_frame_ring,
+                            cx[i], cy[i], r[i] * 50f / 46f, held);
                 } else {
                     c.drawCircle(cx[i], cy[i], r[i], fill);
                     c.drawCircle(cx[i], cy[i], r[i], line);
@@ -638,7 +646,7 @@ final class TouchControls extends View {
         if (floating && !editing && stick[i] == 1) return;   // câmera oculta, como no ZZZ: arrastar na metade direita gira sem desenhar nada
         if (floating && !editing) {   // where the thumb landed while held; else a faint hint of the band at its usual place
             if (fid[stick[i]] >= 0) { float ox = cx[i], oy = cy[i]; cx[i] = fox[stick[i]]; cy[i] = foy[stick[i]]; drawStickAt(c, i, sx, sy); cx[i] = ox; cy[i] = oy; }
-            else { float d0 = dim; dim = 0.45f; drawStickAt(c, i, 0, 0); dim = d0; }
+            else { float d0 = dim; dim = 0.8f; drawStickAt(c, i, 0, 0); dim = d0; }
             return;
         }
         drawStickAt(c, i, sx, sy);
@@ -646,18 +654,26 @@ final class TouchControls extends View {
     private void drawStickAt(Canvas c, int i, float sx, float sy) {
         line.setColor(Color.argb(alpha(0.55f), Color.red(TH_RIM), Color.green(TH_RIM), Color.blue(TH_RIM)));   // with the hint's dim
         boolean held = sx != 0 || sy != 0;
-        fill.setColor(Color.argb(alpha(0.4f), TH_SLATE_R, TH_SLATE_G, TH_SLATE_B));
-        c.drawCircle(cx[i], cy[i], r[i], fill);
-        c.drawCircle(cx[i], cy[i], r[i], line);
+        fill.setColor(Color.argb(alpha(0.6f), TH_SLATE_R, TH_SLATE_G, TH_SLATE_B));
+        if (frame(dev.nxnative.android.R.drawable.btn_frame_stick) != null) {   // base do analógico com a moldura maior (btn_frame_stick.xml)
+            c.drawCircle(cx[i], cy[i], r[i] * 0.80f, fill);
+            drawFrame(c, dev.nxnative.android.R.drawable.btn_frame_stick, cx[i], cy[i], r[i] * 50f / 47f, held);
+        } else {
+            c.drawCircle(cx[i], cy[i], r[i], fill);
+            c.drawCircle(cx[i], cy[i], r[i], line);
+        }
         float k = r[i] * 0.55f, kx = cx[i] + sx * k, ky = cy[i] - sy * k;
-        fill.setColor(held ? Color.argb(alpha(0.7f), TH_GLOW_R, TH_GLOW_G, TH_GLOW_B) : Color.argb(alpha(0.5f), 60, 90, 110));
-        c.drawCircle(kx, ky, r[i] * 0.45f, fill);
-        c.drawCircle(kx, ky, r[i] * 0.45f, line);
+        if (!drawStone(c, kx, ky, r[i] * 0.45f, held)) {   // a bolinha é o mesmo disco de pedra dos botões
+            fill.setColor(held ? Color.argb(alpha(0.7f), TH_GLOW_R, TH_GLOW_G, TH_GLOW_B) : Color.argb(alpha(0.5f), 60, 90, 110));
+            c.drawCircle(kx, ky, r[i] * 0.45f, fill);
+            c.drawCircle(kx, ky, r[i] * 0.45f, line);
+        }
     }
 
     // Tema "tabuleta antiga" (BOTW): botões em ardósia escura com contorno e brilho ciano, marcador da letra com borda laranja
     // Referência: a interface do BOTW usa um branco levemente amarelado ("Zelda White") e elementos discretos; a tecnologia antiga brilha em ciano
-    private static final int TH_SLATE_R = 18, TH_SLATE_G = 30, TH_SLATE_B = 40, TH_GLOW_R = 79, TH_GLOW_G = 216, TH_GLOW_B = 242, TH_ACCENT = 0xFFF2EBD3;
+    // Paleta das molduras (medida no aro de referência): pedra neutra, bronze #A87838, ciano #08F4FF
+    private static final int TH_SLATE_R = 26, TH_SLATE_G = 26, TH_SLATE_B = 26, TH_GLOW_R = 8, TH_GLOW_G = 244, TH_GLOW_B = 255, TH_ACCENT = 0xFFF2EBD3, TH_BRONZE = 0xA87838;
     private static final int TH_RIM = 0xF2EBD3;   // contorno em repouso: branco quente, fino e discreto
     // Icons on the floating layout's buttons (res/drawable/ic_botw_*.xml, looked up by name: a missing one leaves the letter), the letter in a small badge at the lower right.
     // Mapa do BOTW: Y ataca, A ação, B corre, ZR arco, ZL escudo/mira, X pula, R arremessa, + inventário, − mapa
@@ -675,19 +691,59 @@ final class TouchControls extends View {
         icons.put(b, d);
         return d;
     }
+    // Molduras vetoriais dos botões, carregadas uma vez; null se o recurso faltar (volta ao círculo simples)
+    private final java.util.HashMap<Integer, android.graphics.drawable.Drawable> frames = new java.util.HashMap<>();
+    private android.graphics.drawable.Drawable frame(int id) {
+        if (!frames.containsKey(id)) {
+            android.graphics.drawable.Drawable d = null;
+            try { d = getContext().getDrawable(id).mutate(); } catch (RuntimeException e) { Native.note("on-screen controls: frame " + id + ": " + e); }
+            frames.put(id, d);
+        }
+        return frames.get(id);
+    }
+    /** O disco de pedra (btn_bg_stone.xml, raio 46 de 100) com raio rr; apertado, uma camada ciano por cima. false se o recurso faltar */
+    private boolean drawStone(Canvas c, float x, float y, float rr, boolean held) {
+        int id = getResources().getIdentifier("btn_bg_stone", "drawable", getContext().getPackageName());
+        android.graphics.drawable.Drawable d = id != 0 ? frame(id) : null; if (d == null) return false;
+        float h = rr * 50f / 46f;
+        d.setBounds(Math.round(x - h), Math.round(y - h), Math.round(x + h), Math.round(y + h));
+        d.setAlpha(alpha(0.95f)); d.draw(c);
+        if (held) { fill.setColor(Color.argb(alpha(0.45f), TH_GLOW_R, TH_GLOW_G, TH_GLOW_B)); c.drawCircle(x, y, rr, fill); }
+        return true;
+    }
+    /** A moldura centrada em (x, y), com meia largura h; apertado, um halo ciano por trás e a moldura inteira */
+    private void drawFrame(Canvas c, int id, float x, float y, float h, boolean held) {
+        android.graphics.drawable.Drawable d = frame(id); if (d == null) return;
+        if (held) { fill.setColor(Color.argb(alpha(0.35f), TH_GLOW_R, TH_GLOW_G, TH_GLOW_B)); c.drawCircle(x, y, h * 0.98f, fill); }
+        d.setBounds(Math.round(x - h), Math.round(y - h), Math.round(x + h), Math.round(y + h));
+        d.setAlpha(alpha(held ? 1f : 0.9f));
+        d.draw(c);
+        if (held) {
+            int oldColor = line.getColor();
+            float oldWidth = line.getStrokeWidth();
+            line.setColor(Color.argb(alpha(1f), TH_GLOW_R, TH_GLOW_G, TH_GLOW_B));
+            line.setStrokeWidth(Math.max(1f, h * 0.018f));
+            float arc = h * (id == dev.nxnative.android.R.drawable.btn_frame_small ? 0.92f : 0.80f);
+            rect.set(x - arc, y - arc, x + arc, y + arc);
+            if (id == dev.nxnative.android.R.drawable.btn_frame_small) c.drawOval(rect, line);
+            else for (int angle = 12; angle < 360; angle += 90) c.drawArc(rect, angle, 66, false, line);
+            line.setColor(oldColor); line.setStrokeWidth(oldWidth);
+        }
+    }
+
     private void drawIcon(Canvas c, int i, android.graphics.drawable.Drawable ic, boolean held) {
-        float s = r[i] * 0.62f;
+        float s = r[i] * (buttons[i] == B ? 0.70f : 0.66f);
         ic.setBounds(Math.round(cx[i] - s), Math.round(cy[i] - s), Math.round(cx[i] + s), Math.round(cy[i] + s));
-        ic.setTintList(held ? android.content.res.ColorStateList.valueOf(Color.rgb(TH_SLATE_R, TH_SLATE_G, TH_SLATE_B)) : null);   // as cores do próprio ícone; escuro sobre o brilho ao apertar
+        ic.setTintList(null);   // ícones ilustrados: sempre as cores próprias (o aperto aparece na pedra e na moldura)
         ic.setAlpha(alpha(1f));
         ic.draw(c);
-        // Selo da letra como os avisos de botão do jogo: disco branco quente com a letra escura, maior para ler sem esforço (ZL/ZR em fonte menor)
-        float br = Math.max(r[i] * 0.40f, 11 * unit()), bx = cx[i] + r[i] * 0.70f, by = cy[i] + r[i] * 0.70f;
-        fill.setColor(Color.argb(alpha(0.95f), Color.red(TH_ACCENT), Color.green(TH_ACCENT), Color.blue(TH_ACCENT))); c.drawCircle(bx, by, br, fill);
-        int lc = line.getColor(); line.setColor(Color.argb(alpha(0.9f), TH_SLATE_R, TH_SLATE_G, TH_SLATE_B));
+        // Opaque, compact badges sit outside the rim without covering the illustration.
+        float br = r[i] * 0.30f, bx = cx[i] + r[i] * 0.80f, by = cy[i] + r[i] * 0.80f;
+        fill.setColor(TH_ACCENT); c.drawCircle(bx, by, br, fill);
+        int lc = line.getColor(); line.setColor(Color.argb(alpha(1f), Color.red(TH_BRONZE), Color.green(TH_BRONZE), Color.blue(TH_BRONZE)));   // contorno de bronze, como as molduras
         c.drawCircle(bx, by, br, line); line.setColor(lc);
         boolean bold = text.isFakeBoldText(); text.setFakeBoldText(true);
-        text.setColor(Color.argb(alpha(1f), TH_SLATE_R, TH_SLATE_G, TH_SLATE_B));
+        text.setColor(Color.rgb(TH_SLATE_R, TH_SLATE_G, TH_SLATE_B));
         text.setTextSize(br * (label[i].length() > 1 ? 0.95f : 1.3f));
         c.drawText(label[i], bx, by - (text.descent() + text.ascent()) / 2, text);
         text.setFakeBoldText(bold);
@@ -695,9 +751,11 @@ final class TouchControls extends View {
 
     private void drawDpad(Canvas c, int i) {
         float x = cx[i], y = cy[i], rr = r[i], w = rr * 0.36f;
-        fill.setColor(Color.argb(alpha(0.25f), 0, 0, 0));
-        c.drawCircle(x, y, rr, fill);
-        c.drawCircle(x, y, rr, line);
+        if (!drawStone(c, x, y, rr, false)) {
+            fill.setColor(Color.argb(alpha(0.95f), TH_SLATE_R, TH_SLATE_G, TH_SLATE_B));
+            c.drawCircle(x, y, rr, fill);
+        }
+        drawFrame(c, dev.nxnative.android.R.drawable.btn_frame_small, x, y, rr * 50f / 46f, false);
         long[] dirs = {UP, RIGHT, DOWN, LEFT};
         for (int k = 0; k < 4; k++) {
             boolean held = (pressed[i] & dirs[k]) != 0;
@@ -710,8 +768,19 @@ final class TouchControls extends View {
                 if (j == 0) path.moveTo(x + px, y + py); else path.lineTo(x + px, y + py);
             }
             path.close();
-            fill.setColor(held ? Color.argb(alpha(0.9f), 255, 255, 255) : Color.argb(alpha(0.35f), 255, 255, 255));
+            // Highlight only the held direction, including diagonal presses.
+            if (held) {
+                c.save();
+                c.rotate(k * 90, x, y);
+                fill.setColor(Color.argb(alpha(0.65f), TH_GLOW_R, TH_GLOW_G, TH_GLOW_B));
+                rect.set(x - rr * 0.42f, y - rr * 0.92f, x + rr * 0.42f, y - rr * 0.26f);
+                c.drawRoundRect(rect, rr * 0.12f, rr * 0.12f, fill);
+                c.restore();
+            }
+            fill.setColor(Color.argb(alpha(1f), Color.red(TH_ACCENT), Color.green(TH_ACCENT), Color.blue(TH_ACCENT)));
             c.drawPath(path, fill);
+            line.setColor(Color.argb(alpha(1f), TH_SLATE_R, TH_SLATE_G, TH_SLATE_B));
+            c.drawPath(path, line);
         }
     }
 
