@@ -95,6 +95,12 @@ final class TouchControls extends View {
     private final float[] sticks = new float[4];
     private int toggleId = -1;
     private boolean toggleLong;
+    // Correr travado (B): dois toques rápidos no B deixam um dedo virtual segurando o B no host; um toque a mais solta.
+    // O host aceita qualquer id de ponteiro (input_map.c nxin_touch_event, até 16) e dá a cada controle um só ponteiro
+    private static final int LATCH_ID = 1000, LATCH_TAP_MS = 250, LATCH_GAP_MS = 350;
+    private boolean bLatched;
+    private int bTapId = -1;
+    private long bTapDown, bLastTapUp;
     private final Runnable longPress = () -> { toggleLong = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); settings(); };
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -445,6 +451,15 @@ final class TouchControls extends View {
     }
 
     // ---- Touches: the show / hide button is the launcher's; every other pointer goes to the host ----
+    /** O índice do botão B se (x, y) está nele; -1 se não */
+    private int onB(float x, float y) {
+        for (int i = 0; i < n; i++) {
+            if (kind[i] != BUTTON || buttons[i] != B) continue;
+            float dx = x - cx[i], dy = y - cy[i];
+            if (dx * dx + dy * dy <= r[i] * r[i]) return i;
+        }
+        return -1;
+    }
     private void send(int action, int id, float x, float y) { if (input) Native.touch(action, id, x / getWidth(), y / getHeight()); }
 
     /** The floating layout (as the player's reference, an Ocarina of Time port's): the left stick large and low with the D-pad above it; on the right a fan around a large Y,
@@ -486,6 +501,13 @@ final class TouchControls extends View {
                     if (haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                     return true;
                 }
+                int bi = onB(e.getX(i), e.getY(i));
+                if (bi >= 0 && bLatched) {   // travado: este toque só solta (não chega ao host)
+                    send(MotionEvent.ACTION_POINTER_UP, LATCH_ID, cx[bi], cy[bi]); bLatched = false; bLastTapUp = 0;
+                    if (haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    break;
+                }
+                if (bi >= 0) { bTapId = id; bTapDown = e.getEventTime(); }
                 send(act, id, e.getX(i), e.getY(i));
                 floatDown(id, e.getX(i), e.getY(i));
                 break;
@@ -504,9 +526,20 @@ final class TouchControls extends View {
                 }
                 send(act, id, e.getX(i), e.getY(i));
                 for (int s = 0; s < 2; s++) if (fid[s] == id) fid[s] = -1;
+                if (id == bTapId) {   // um toque curto no B; o segundo dentro de LATCH_GAP_MS trava
+                    bTapId = -1;
+                    long t = e.getEventTime(); int bi = onB(e.getX(i), e.getY(i));
+                    if (bi >= 0 && t - bTapDown <= LATCH_TAP_MS) {
+                        if (bLastTapUp > 0 && bTapDown - bLastTapUp <= LATCH_GAP_MS) {
+                            send(MotionEvent.ACTION_POINTER_DOWN, LATCH_ID, cx[bi], cy[bi]); bLatched = true; bLastTapUp = 0;
+                            if (haptics) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                        } else bLastTapUp = t;
+                    } else bLastTapUp = 0;
+                }
                 break;
             }
             case MotionEvent.ACTION_CANCEL:
+                bLatched = false; bTapId = -1; bLastTapUp = 0;   // o cancelamento solta todos os ponteiros no host, o virtual junto
                 fid[0] = fid[1] = -1;
                 toggleId = -1; invalidate();
                 removeCallbacks(longPress);
