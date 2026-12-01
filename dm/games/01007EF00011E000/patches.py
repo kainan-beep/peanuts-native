@@ -110,7 +110,25 @@ def frame_step(ctx):
     emit(B(here(), 0x1266880)); emit(B(here(), 0x1266950))   # apply the host's scale; skip: the original branch
     fs_put(0x126686c, [B(0x126686c, start)], 'scale apply block taken every frame when the host render scale is not 1.0')
 
-FRAME_STEP = {'cd57b23fa4bbad65803d9788c01821ee': frame_step}
+def render_scale_182(ctx):
+    """PEANUTS: só a escala de render da 1.8.2 (main de0b6ac4…), sem o passo de quadro: o relógio continua o plano FPSLocker (o loader zera o alvo
+    e desliga o passo legado, a escala em state +0x10 fica). Mesmo método da 1.9.0, deslocado em -0x113d90 (bytes conferidos no main 1.8.2):
+    main+0x1152af0 'ldr x8,[x20,#0x158]' abre o bloco que aplica s8, main+0x1152adc 'b 0x1152bc0' o pula fora do modo dinâmico/forçado."""
+    here, emit, fs_site, fs_put, FS_STATE_OFF = ctx.here, ctx.emit, ctx.site, ctx.put, ctx.state
+    fs_site(0x1152af0, '88ae40f9'); fs_site(0x1152adc, struct.pack('<I', B(0x1152adc, 0x1152bc0)).hex())
+    apply = here(); emit(ADRP(8, here(), FS_STATE_OFF))
+    for w in (0xbd401100, 0x1e202008, 0x540000ad, 0x1e2e1001, 0x1e212000, 0x54000040, 0x1e204008,   # escala do host em s8 (1.0 ou não definida: a do jogo)
+              0xf940ae88):   # orig: ldr x8,[x20,#0x158]
+        emit(w)
+    emit(B(here(), 0x1152af4))
+    fs_put(0x1152af0, [B(0x1152af0, apply)], '3D view scale = the host render scale (1.0 = the game\'s dynamic resolution)'); ctx.render_scale = 1
+    start = here(); emit(ADRP(8, here(), FS_STATE_OFF))
+    for w in (0xb9401108, 0x34000088, 0x52091908, 0x34000048):   # escala definida e diferente de 1.0: aplica todo quadro
+        emit(w)
+    emit(B(here(), 0x1152af0)); emit(B(here(), 0x1152bc0))
+    fs_put(0x1152adc, [B(0x1152adc, start)], 'scale apply block taken every frame when the host render scale is not 1.0')
+
+FRAME_STEP = {'cd57b23fa4bbad65803d9788c01821ee': frame_step, 'de0b6ac4efc1dda7f80f6d7598ec7a7d': render_scale_182}
 
 # How general each patch is and could be (dm/tools/docs_patches.py "Binding", listed in docs/agents/game-patches.md): what, its binding now, the loosest it could have (goal),
 # purpose, why; blocked or kept: why the gap stays open (cannot close yet, or left open on purpose); checked: what was checked on game files (else a judgement)
