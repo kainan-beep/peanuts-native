@@ -257,3 +257,19 @@ Contributors: <!-- PEANUTS begin: the contributor list of this fork -->
 
 The project as a whole is licensed GPL-3.0-or-later. Frame generation (ported from Eden and lsfg-vk) and other
 components carry their own licenses; see `android/NOTICE.md` and `dm/third_party/README.md`.
+
+## Legal
+
+- This repository contains **no** game files, ROMs, keys, firmware or other copyrighted content from Nintendo or any
+  game publisher. It is a clean-room reimplementation of system interfaces plus open source code under the licenses
+  listed above.
+- It only runs games from dumps you make yourself from cartridges and consoles you own. I test it exclusively with
+  dumps of games I own.
+- Requests for games, keys or dumps will be closed. Do not share them in issues or pull requests.
+- Not affiliated with or endorsed by Nintendo. All trademarks belong to their owners.
+
+### About this fork
+
+Fork maintained by [kainan-beep](https://github.com/kainan-beep) on top of the upstream project credited above. My
+changes focus on per-game touch controls and performance tools (render scale and shadow resolution). See the commit
+history for details.
