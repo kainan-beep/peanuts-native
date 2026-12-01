@@ -98,6 +98,53 @@ final class TouchControls extends View {
     // Correr travado (B): dois toques rápidos no B deixam um dedo virtual segurando o B no host; um toque a mais solta.
     // O host aceita qualquer id de ponteiro (input_map.c nxin_touch_event, até 16) e dá a cada controle um só ponteiro
     private static final int LATCH_ID = 1000, LATCH_TAP_MS = 250, LATCH_GAP_MS = 350;
+    // Macro de bomba (Wind Bomb, ver runBombMacro). Toques simulados nos próprios
+    // botões L e R (ponteiro MACRO_ID), então o host os trata como os outros; não é um controle do host, só desenhado e tratado aqui
+    private static final int MACRO_ID = 1001, MACRO_THROW_MS = 500, MACRO_TAP_MS = 90, MACRO_RESET_MS = 15000;
+    private float mbX, mbY, mbR; private boolean mbOn, mbThrown; private int mbId = -1;
+    private final Runnable mbReset = () -> { mbThrown = false; invalidate(); };
+    private int ctlIndex(long b) { for (int i = 0; i < n; i++) if (kind[i] == BUTTON && buttons[i] == b) return i; return -1; }
+    private void macroTap(long b, long delay) {
+        int k = ctlIndex(b); if (k < 0) return; float x = cx[k], y = cy[k];
+        postDelayed(() -> send(MotionEvent.ACTION_POINTER_DOWN, MACRO_ID, x, y), delay);
+        postDelayed(() -> send(MotionEvent.ACTION_POINTER_UP, MACRO_ID, x, y), delay + MACRO_TAP_MS);
+    }
+    // Wind Bomb (método da borda, research: zeldaspeedruns.com/botw/techniques/wind-bomb), num toque, logo depois de pular de uma beirada, com a bomba REDONDA
+    // selecionada e o arco equipado: L (redonda) → ZR segurado (câmera lenta) → troca para a quadrada → L (solta) → troca para a redonda → L (detona) → solta ZR.
+    // A troca de runa: ↑ do D-pad segurado + o analógico direito para o lado (arraste sintético na faixa da câmera). Tempos em ms, ajustáveis abaixo
+    private static final int WB_ZR = 1002, WB_UP = 1003, WB_STICK = 1004;
+    private static final int WB_ZR_AT = 120, WB_SWAP1_AT = 320, WB_SQUARE_L_AT = 900, WB_SWAP2_AT = 1100, WB_DETONATE_AT = 1100 + 420 + 20, WB_END_AT = 1750, WB_GLIDE_AT = 2500;   // detonar ~20 ms depois de soltar o ↑: a redonda nasce na mão ao fechar o menu e tem que explodir no frame em que nasce (só vento, sem dano); mais tarde vira explosão normal
+    private void press(int id, long b, long at, long until) {
+        int k = ctlIndex(b); if (k < 0) return; float x = cx[k], y = cy[k];
+        postDelayed(() -> send(MotionEvent.ACTION_POINTER_DOWN, id, x, y), at);
+        postDelayed(() -> send(MotionEvent.ACTION_POINTER_UP, id, x, y), until);
+    }
+    /** Troca a runa: segura ↑ no D-pad, inclina o analógico direito para dir (+1 direita, -1 esquerda) por um instante, solta tudo; dura ~420 ms a partir de at */
+    private void runeSwap(int dir, long at) {
+        int dp = -1, cam = -1; for (int i = 0; i < n; i++) { if (kind[i] == DPAD) dp = i; if (kind[i] == STICK && stick[i] == 1) cam = i; }
+        if (dp < 0 || cam < 0) return;
+        float ux = cx[dp], uy = cy[dp] - r[dp] * 0.6f;   // a parte de cima do D-pad
+        float ox = getWidth() * 0.55f, oy = getHeight() * 0.45f, dx = dir * r[cam] * 1.5f;   // um ponto livre da faixa da câmera e um arraste de 1,5 raio (inclinação total)
+        postDelayed(() -> send(MotionEvent.ACTION_POINTER_DOWN, WB_UP, ux, uy), at);
+        postDelayed(() -> send(MotionEvent.ACTION_POINTER_DOWN, WB_STICK, ox, oy), at + 120);
+        postDelayed(() -> send(MotionEvent.ACTION_MOVE, WB_STICK, ox + dx, oy), at + 150);
+        postDelayed(() -> send(MotionEvent.ACTION_POINTER_UP, WB_STICK, ox + dx, oy), at + 300);
+        postDelayed(() -> send(MotionEvent.ACTION_POINTER_UP, WB_UP, ux, uy), at + 420);
+    }
+    private void runBombMacro() {
+        removeCallbacks(mbReset);
+        mbThrown = true; invalidate();
+        macroTap(L, 0);                                        // bomba redonda
+        press(WB_ZR, ZR, WB_ZR_AT, WB_END_AT);                 // arco: câmera lenta até o fim
+        runeSwap(+1, WB_SWAP1_AT);                             // → quadrada
+        macroTap(L, WB_SQUARE_L_AT);                           // solta a quadrada
+        runeSwap(-1, WB_SWAP2_AT);                             // → redonda
+        macroTap(L, WB_DETONATE_AT);                           // detona: lança o Link
+        macroTap(X, WB_GLIDE_AT);                              // X no ar: abre o paraglider perto do topo do voo (cedo demais corta o embalo)
+        postDelayed(mbReset, WB_GLIDE_AT + 100);
+        if (haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+    }
+    private boolean onMacro(float x, float y) { float dx = x - mbX, dy = y - mbY, g = mbR * 1.2f; return mbOn && dx * dx + dy * dy <= g * g; }
     private boolean bLatched;
     private int bTapId = -1;
     private long bTapDown, bLastTapUp;
@@ -239,6 +286,7 @@ final class TouchControls extends View {
         float diagR = (rRight + rClick + 6 * d) * 0.7071f;
         if (!floating) add(BUTTON, RS, 0, SHAPE_ROUND, rx - diagR, ry - diagR, rClick, "R3");
         zoneTop = Math.min(y0, h * 0.35f);
+        mbOn = false;
         if (floating) layoutFan(w, h, d, m, y0);
         // Push apart what still overlaps (a large size on a small screen): the later control moves towards the middle
         for (int pass = 0; pass < 4; pass++)
@@ -307,20 +355,24 @@ final class TouchControls extends View {
     private void load() {
         button = toggleButton(getContext());
         floating = prefs().getBoolean("floating", true);
+        // Layout por jogo ("…@<tela>#<title ID>"); um jogo sem layout próprio começa do layout geral de antes
         for (int g = 0; g < GROUPS; g++) {
-            String[] v = prefs().getString("group" + g + "@" + prof, "0 0 1").split(" ");
+            String[] v = prefs().getString(gameKey("group" + g), prefs().getString("group" + g + "@" + prof, "0 0 1")).split(" ");
             try { gdx[g] = Float.parseFloat(v[0]); gdy[g] = Float.parseFloat(v[1]); gsc[g] = Float.parseFloat(v[2]); }
             catch (RuntimeException e) { gdx[g] = 0; gdy[g] = 0; gsc[g] = 1; }
         }
-        String[] v = prefs().getString("picture@" + prof, "0.5 " + defY()).split(" ");
+        String[] v = prefs().getString(gameKey("picture"), prefs().getString("picture@" + prof, "0.5 " + defY())).split(" ");
         try { placeX = Float.parseFloat(v[0]); placeY = Float.parseFloat(v[1]); } catch (RuntimeException e) { placeX = 0.5f; placeY = defY(); }
     }
 
     private void saveLayout() {
         SharedPreferences.Editor e = prefs().edit();
-        for (int g = 0; g < GROUPS; g++) e.putString("group" + g + "@" + prof, gdx[g] + " " + gdy[g] + " " + gsc[g]);
-        e.putString("picture@" + prof, placeX + " " + placeY).commit();   // commit: the game process may end right after (Stop)
+        for (int g = 0; g < GROUPS; g++) e.putString(gameKey("group" + g), gdx[g] + " " + gdy[g] + " " + gsc[g]);
+        e.putString(gameKey("picture"), placeX + " " + placeY).commit();   // commit: the game process may end right after (Stop)
     }
+
+    /** Chave do layout desta tela para o jogo aberto; sem jogo (ainda), a chave geral */
+    private String gameKey(String base) { return base + "@" + prof + (gameId.isEmpty() ? "" : "#" + gameId); }
 
     private void relayout() { layout(getWidth(), getHeight()); }
 
@@ -453,6 +505,7 @@ final class TouchControls extends View {
     // ---- Touches: the show / hide button is the launcher's; every other pointer goes to the host ----
     /** O índice do botão B se (x, y) está nele; -1 se não */
     private int onB(float x, float y) {
+        if (rpg()) return -1;   // DQ VII: B é cancelar, sem a trava de corrida do Zelda (toque duplo)
         for (int i = 0; i < n; i++) {
             if (kind[i] != BUTTON || buttons[i] != B) continue;
             float dx = x - cx[i], dy = y - cy[i];
@@ -469,20 +522,22 @@ final class TouchControls extends View {
         n = 0;
         add(STICK, 0, 0, SHAPE_ROUND, m + 125 * d, h - 139 * d, 62 * d, "");
         add(DPAD, UP | DOWN | LEFT | RIGHT, 0, SHAPE_ROUND, m + 87 * d, h - 247 * d, 38 * d, "");   // menor e mais alto: ~8 unidades livres até o aro do analógico
-        add(BUTTON, L, 0, SHAPE_ROUND, m + 87 * d, h - 320 * d, 25 * d, "L");   // Leave room below the version label for the tablet icon.
-        // Keep the existing corner fan around Y; lower the triggers below the raised minimap.
-        // The left stick sits 24 units higher to clear the FPS panel below it.
-        float ax = w - 95 * d, ay = h - 85 * d;
-        add(BUTTON, Y, 0, SHAPE_ROUND, ax, ay, 42 * d, "Y");                       // ataque
-        add(BUTTON, X, 0, SHAPE_ROUND, ax - 108 * d, ay - 19 * d, 31 * d, "X");    // pular (170°)
-        add(BUTTON, B, 0, SHAPE_ROUND, ax - 100 * d, ay + 46 * d, 26 * d, "B");    // correr (205°, segurado o tempo todo)
-        add(BUTTON, A, 0, SHAPE_ROUND, ax - 78 * d, ay - 78 * d, 28 * d, "A");     // ação (135°)
-        add(BUTTON, ZR, 0, SHAPE_ROUND, ax - 19 * d, ay - 88 * d, 27 * d, "ZR");  // Bow: lower to clear the game HUD.
-        add(BUTTON, ZL, 0, SHAPE_ROUND, ax + 47 * d, ay - 75 * d, 25 * d, "ZL");   // Shield / aim: lower and inset from the screen edge.
-        add(BUTTON, R, 0, SHAPE_ROUND, w - 40 * d, h - 250 * d, 21 * d, "R");      // arremessar: na borda direita com ZR/ZL (gatilhos juntos), abaixo do minimapa e longe da faixa do tempo
-        // − e + no topo, centralizados como no Switch, um de cada lado do botão de mostrar/ocultar (longe do painel de FPS no canto)
-        add(BUTTON, MINUS, 0, SHAPE_ROUND, w / 2f - 62 * d, y0 + 33 * d + m, 22 * d, "−");
-        add(BUTTON, PLUS, 0, SHAPE_ROUND, w / 2f + 62 * d, y0 + 33 * d + m, 22 * d, "+");
+        // Estudo de disposição (research/layout-estudo.md): por tipo de interação, no padrão ZZZ/NTE
+        add(BUTTON, L, 0, SHAPE_ROUND, m + 160 * d, h - 262 * d, 24 * d, "L");   // runas: ao lado do D-pad (atalhos), longe dos corações no alto
+        float ax = w - 100 * d, ay = h - 92 * d;   // Y onde o polegar direito descansa; arco interno a ~116 unidades
+        // RPG (DQ VII): as mesmas posições, por frequência de uso: A (falar/confirmar) no repouso, B (cancelar) logo ao lado, X (menu) acima, Y (lojas, raro) embaixo
+        long big = rpg() ? A : Y, below = rpg() ? Y : B, side = rpg() ? B : X, up = rpg() ? X : A;
+        add(BUTTON, big, 0, SHAPE_ROUND, ax, ay, 42 * d, rpg() ? "A" : "Y");                        // Zelda: ataque, toques repetidos, o maior
+        add(BUTTON, below, 0, SHAPE_ROUND, ax - 100 * d, ay + 44 * d, 28 * d, rpg() ? "Y" : "B");   // Zelda: correr, segurado, colado embaixo
+        add(BUTTON, side, 0, SHAPE_ROUND, ax - 116 * d, ay - 25 * d, 31 * d, rpg() ? "B" : "X");    // Zelda: pular/escalar (168°)
+        add(BUTTON, up, 0, SHAPE_ROUND, ax - 73 * d, ay - 93 * d, 29 * d, rpg() ? "X" : "A");       // Zelda: ação/pegar/falar (128°)
+        add(BUTTON, ZR, 0, SHAPE_ROUND, ax + 4 * d, ay - 118 * d, 27 * d, "ZR");     // arco: segurar e mirar (92°)
+        add(BUTTON, ZL, 0, SHAPE_ROUND, ax + 61 * d, ay - 97 * d, 25 * d, "ZL");     // escudo/travar alvo (58°)
+        add(BUTTON, R, 0, SHAPE_ROUND, w - 40 * d, h - 250 * d, 21 * d, "R");        // arremessar: raro, anel externo na borda, abaixo do minimapa
+        // Menus (raros): embaixo no centro, pequenos e afastados, fora do repouso dos dois polegares; o topo fica para o HUD do jogo
+        add(BUTTON, MINUS, 0, SHAPE_ROUND, w / 2f - 45 * d, h - 26 * d, 20 * d, "−");
+        add(BUTTON, PLUS, 0, SHAPE_ROUND, w / 2f + 45 * d, h - 26 * d, 20 * d, "+");
+        mbX = w / 2f - 115 * d; mbY = h - 26 * d; mbR = 20 * d; mbOn = false;   // botão WB desligado por enquanto (o código do macro fica)   // macro da bomba: à esquerda do mapa (−)
         add(STICK, 0, 1, SHAPE_ROUND, w - 290 * d, h - 200 * d, 54 * d, "");   // the camera band's hint, left of the fan
     }
 
@@ -501,6 +556,7 @@ final class TouchControls extends View {
                     if (haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                     return true;
                 }
+                if (onMacro(e.getX(i), e.getY(i))) { mbId = id; runBombMacro(); break; }   // macro: não chega ao host
                 int bi = onB(e.getX(i), e.getY(i));
                 if (bi >= 0 && bLatched) {   // travado: este toque só solta (não chega ao host)
                     send(MotionEvent.ACTION_POINTER_UP, LATCH_ID, cx[bi], cy[bi]); bLatched = false; bLastTapUp = 0;
@@ -513,7 +569,7 @@ final class TouchControls extends View {
                 break;
             }
             case MotionEvent.ACTION_MOVE:
-                for (int i = 0; i < e.getPointerCount(); i++) if (e.getPointerId(i) != toggleId) send(act, e.getPointerId(i), e.getX(i), e.getY(i));
+                for (int i = 0; i < e.getPointerCount(); i++) if (e.getPointerId(i) != toggleId && e.getPointerId(i) != mbId) send(act, e.getPointerId(i), e.getX(i), e.getY(i));
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP: {
@@ -524,6 +580,7 @@ final class TouchControls extends View {
                     if (!toggleLong && onToggle(e.getX(i), e.getY(i))) toggle();
                     return true;
                 }
+                if (id == mbId) { mbId = -1; break; }   // o dedo que tocou a macro
                 send(act, id, e.getX(i), e.getY(i));
                 for (int s = 0; s < 2; s++) if (fid[s] == id) fid[s] = -1;
                 if (id == bTapId) {   // um toque curto no B; o segundo dentro de LATCH_GAP_MS trava
@@ -604,6 +661,25 @@ final class TouchControls extends View {
         }
         if (!on) return;
         drawControls(c);
+        if (mbOn) drawBombMacro(c);
+    }
+
+    /** O botão da macro: pedra e moldura como os outros, uma bomba desenhada (corpo, pavio e faísca) e o selo "L+R"; aceso em ciano enquanto a bomba está no ar */
+    private void drawBombMacro(Canvas c) {
+        boolean lit = mbThrown || mbId >= 0;
+        if (!drawStone(c, mbX, mbY, mbR * 0.76f, lit)) { fill.setColor(Color.argb(alpha(0.55f), TH_SLATE_R, TH_SLATE_G, TH_SLATE_B)); c.drawCircle(mbX, mbY, mbR, fill); }
+        drawFrame(c, dev.nxnative.android.R.drawable.btn_frame_ring, mbX, mbY, mbR * 50f / 46f, lit);
+        float br = mbR * 0.34f, bx = mbX - mbR * 0.06f, by = mbY + mbR * 0.08f;
+        fill.setColor(Color.argb(alpha(1f), 20, 22, 26)); c.drawCircle(bx, by, br, fill);
+        line.setColor(Color.argb(alpha(1f), Color.red(TH_ACCENT), Color.green(TH_ACCENT), Color.blue(TH_ACCENT))); c.drawCircle(bx, by, br, line);
+        c.drawLine(bx + br * 0.6f, by - br * 0.6f, bx + br * 1.15f, by - br * 1.2f, line);
+        fill.setColor(lit ? Color.argb(alpha(1f), TH_GLOW_R, TH_GLOW_G, TH_GLOW_B) : Color.argb(alpha(1f), 255, 170, 60)); c.drawCircle(bx + br * 1.25f, by - br * 1.3f, br * 0.28f, fill);
+        float sr = Math.max(mbR * 0.40f, 11 * unit()), sx = mbX + mbR * 0.70f, sy = mbY + mbR * 0.70f;
+        fill.setColor(Color.argb(alpha(0.95f), Color.red(TH_ACCENT), Color.green(TH_ACCENT), Color.blue(TH_ACCENT))); c.drawCircle(sx, sy, sr, fill);
+        boolean bold = text.isFakeBoldText(); text.setFakeBoldText(true);
+        text.setColor(Color.argb(alpha(1f), TH_SLATE_R, TH_SLATE_G, TH_SLATE_B)); text.setTextSize(sr * 0.8f);
+        c.drawText("WB", sx, sy - (text.descent() + text.ascent()) / 2, text);   // Wind Bomb
+        text.setFakeBoldText(bold);
     }
 
     private void drawControls(Canvas c) {
@@ -679,7 +755,7 @@ final class TouchControls extends View {
         if (floating && !editing && stick[i] == 1) return;   // câmera oculta, como no ZZZ: arrastar na metade direita gira sem desenhar nada
         if (floating && !editing) {   // where the thumb landed while held; else a faint hint of the band at its usual place
             if (fid[stick[i]] >= 0) { float ox = cx[i], oy = cy[i]; cx[i] = fox[stick[i]]; cy[i] = foy[stick[i]]; drawStickAt(c, i, sx, sy); cx[i] = ox; cy[i] = oy; }
-            else { float d0 = dim; dim = 0.8f; drawStickAt(c, i, 0, 0); dim = d0; }
+            else if (!stickHidden) { float d0 = dim; dim = 0.8f; drawStickAt(c, i, 0, 0); dim = d0; }   // oculto (por jogo): só aparece onde o polegar toca
             return;
         }
         drawStickAt(c, i, sx, sy);
@@ -712,13 +788,36 @@ final class TouchControls extends View {
     // Mapa do BOTW: Y ataca, A ação, B corre, ZR arco, ZL escudo/mira, X pula, R arremessa, + inventário, − mapa
     private static final long[] ICON_BTN = {Y, A, B, ZR, ZL, X, R, PLUS, MINUS, L};
     private static final String[] ICON_NAME = {"attack", "action", "dash", "bow", "shield", "jump", "throw", "menu", "map", "rune"};   // L: runas da tabuleta
+    // Mapa do DQ VII Reimagined (ic_dq7_*): Y lojas da cidade, A falar/examinar, B conversar com o grupo, ZR correr, ZL info do grupo, X menu, R/L girar a câmera, + opções, − mapa
+    private static final String[] ICON_NAME_DQ7 = {"shop", "action", "party", "dash", "info", "menu", "camright", "system", "map", "camleft"};
+    // Tema dos ícones, por jogo (pref "theme_<title ID>"): Auto escolhe pelo jogo; Letras = sem ícone
+    static final String[] THEME_KEYS = {"auto", "botw", "dq7", "letters"};
+    static final String[] THEME_NAMES = {"Auto", "Zelda", "Dragon Quest", "Letras"};
+    private static final String DQ7_TITLE = "0100A9D01C446000";
+    private String gameId = "";
+    private String theme = "botw";
+    private boolean stickHidden;   // analógico esquerdo sem a marca em repouso (pref "stickhide_<title ID>"; o DQ VII começa oculto)
+    private boolean rpg() { return DQ7_TITLE.equals(gameId); }   // disposição de RPG no leque (layoutFan)
+    /** O jogo aberto (GameActivity): carrega o layout e o tema de ícones salvos para ele */
+    void game(String titleId) {
+        gameId = titleId == null ? "" : titleId.toUpperCase(java.util.Locale.ROOT);
+        stickHidden = prefs().getBoolean("stickhide_" + gameId, rpg());
+        if (prof != null) { load(); relayout(); }   // já desenhado com o layout geral: troca para o deste jogo
+        applyTheme(prefs().getString("theme_" + gameId, "auto"));
+    }
+    private void applyTheme(String key) {
+        theme = "auto".equals(key) ? (DQ7_TITLE.equals(gameId) ? "dq7" : "botw") : key;
+        icons.clear(); frames.clear();
+        invalidate();
+    }
     private final java.util.HashMap<Long, android.graphics.drawable.Drawable> icons = new java.util.HashMap<>();
     private android.graphics.drawable.Drawable icon(long b) {
-        if (!floating) return null;
+        if (!floating || "letters".equals(theme)) return null;
         if (icons.containsKey(b)) return icons.get(b);
         android.graphics.drawable.Drawable d = null;
+        boolean dq = "dq7".equals(theme);
         for (int k = 0; k < ICON_BTN.length; k++) if (ICON_BTN[k] == b) {
-            int id = getResources().getIdentifier("ic_botw_" + ICON_NAME[k], "drawable", getContext().getPackageName());
+            int id = getResources().getIdentifier(dq ? "ic_dq7_" + ICON_NAME_DQ7[k] : "ic_botw_" + ICON_NAME[k], "drawable", getContext().getPackageName());
             if (id != 0) try { d = getContext().getDrawable(id).mutate(); } catch (RuntimeException e) { Native.note("on-screen controls: icon " + ICON_NAME[k] + ": " + e); }
         }
         icons.put(b, d);
@@ -736,7 +835,7 @@ final class TouchControls extends View {
     }
     /** O disco de pedra (btn_bg_stone.xml, raio 46 de 100) com raio rr; apertado, uma camada ciano por cima. false se o recurso faltar */
     private boolean drawStone(Canvas c, float x, float y, float rr, boolean held) {
-        int id = getResources().getIdentifier("btn_bg_stone", "drawable", getContext().getPackageName());
+        int id = getResources().getIdentifier("dq7".equals(theme) ? "btn_bg_dq7" : "btn_bg_stone", "drawable", getContext().getPackageName());   // DQ VII: disco azul esmaltado
         android.graphics.drawable.Drawable d = id != 0 ? frame(id) : null; if (d == null) return false;
         float h = rr * 50f / 46f;
         d.setBounds(Math.round(x - h), Math.round(y - h), Math.round(x + h), Math.round(y + h));
@@ -830,6 +929,21 @@ final class TouchControls extends View {
         mg.check(4000 + mode);
         mg.setOnCheckedChangeListener((g, id) -> { mode(ctx, id - 4000); setMode(id - 4000); });
         box.addView(mg);
+        // Ícones dos botões deste jogo: Auto (pelo jogo), Zelda, Dragon Quest ou só as letras; vale na hora e fica salvo por jogo
+        TextView thl = new TextView(ctx);
+        thl.setText("Ícones dos botões (este jogo)");
+        RadioGroup tg = new RadioGroup(ctx);
+        tg.setOrientation(RadioGroup.HORIZONTAL);
+        String saved = prefs().getString("theme_" + gameId, "auto");
+        for (int i = 0; i < THEME_KEYS.length; i++) { RadioButton b = new RadioButton(ctx); b.setId(4100 + i); b.setText(THEME_NAMES[i]); tg.addView(b); if (THEME_KEYS[i].equals(saved)) tg.check(4100 + i); }
+        tg.setOnCheckedChangeListener((g, id) -> { String k = THEME_KEYS[id - 4100]; prefs().edit().putString("theme_" + gameId, k).commit(); applyTheme(k); });
+        box.addView(thl);
+        box.addView(tg);
+        CheckBox shb = new CheckBox(ctx);
+        shb.setText("Ocultar o analógico (aparece onde tocar, este jogo)");
+        shb.setChecked(stickHidden);
+        shb.setOnCheckedChangeListener((b, v) -> { stickHidden = v; prefs().edit().putBoolean("stickhide_" + gameId, v).commit(); invalidate(); });
+        box.addView(shb);
         TextView ol = new TextView(ctx), sl = new TextView(ctx);
         SeekBar os = new SeekBar(ctx), ss = new SeekBar(ctx);
         CheckBox hb = new CheckBox(ctx), lb = new CheckBox(ctx), tb = new CheckBox(ctx);
